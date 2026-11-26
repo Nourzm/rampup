@@ -1,0 +1,111 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>RampUp architecture</title>
+<style>
+  html,body{margin:0;background:#ffffff;font-family:"Segoe UI",system-ui,sans-serif}
+  svg{display:block}
+  .t{font-size:15px;fill:#172b4d}
+  .s{font-size:12.5px;fill:#44546f}
+  .h{font-size:13px;font-weight:700;letter-spacing:.08em;fill:#626f86}
+  .b{font-size:16px;font-weight:600;fill:#172b4d}
+</style></head>
+<body>
+<svg width="1600" height="900" viewBox="0 0 1600 900" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#8590a2"/>
+    </marker>
+    <style>.ln{stroke:#8590a2;stroke-width:1.6;fill:none;marker-end:url(#a)}</style>
+  </defs>
+
+  <text x="40" y="52" style="font-size:30px;font-weight:700;fill:#172b4d">RampUp: architecture</text>
+  <text x="40" y="80" class="s" style="font-size:15px">Everything runs on Forge (Runs on Atlassian): no external servers, no egress, no paid LLM calls</text>
+
+  <!-- column headers -->
+  <text x="40"   y="130" class="h">PEOPLE</text>
+  <text x="290"  y="130" class="h">ROVO</text>
+  <text x="600"  y="130" class="h">FORGE FUNCTIONS</text>
+  <text x="1010" y="130" class="h">ENGINE + STORAGE</text>
+  <text x="1300" y="130" class="h">ATLASSIAN APIs (asUser)</text>
+
+  <!-- people -->
+  <rect x="40" y="160" width="200" height="70" rx="10" fill="#e9f2ff" stroke="#579dff"/>
+  <text x="60" y="190" class="b">Team lead</text><text x="60" y="212" class="s">can edit the space</text>
+  <rect x="40" y="380" width="200" height="70" rx="10" fill="#dcfff1" stroke="#4bce97"/>
+  <text x="60" y="410" class="b">New hire</text><text x="60" y="432" class="s">takes the quiz</text>
+  <rect x="40" y="600" width="200" height="70" rx="10" fill="#f3f0ff" stroke="#9f8fef"/>
+  <text x="60" y="630" class="b">Any MCP agent</text><text x="60" y="652" class="s">external AI client</text>
+
+  <!-- rovo -->
+  <rect x="290" y="160" width="250" height="80" rx="10" fill="#fff" stroke="#579dff" stroke-width="2"/>
+  <text x="310" y="192" class="b">RampUp Builder</text><text x="310" y="215" class="s">rovo:agent · builds question bank</text>
+  <rect x="290" y="370" width="250" height="90" rx="10" fill="#fff" stroke="#4bce97" stroke-width="2"/>
+  <text x="310" y="402" class="b">RampUp Coach</text><text x="310" y="425" class="s">rovo:agent · adaptive quiz,</text><text x="310" y="443" class="s">knowledge map, learning tasks</text>
+  <rect x="290" y="595" width="250" height="80" rx="10" fill="#fff" stroke="#9f8fef" stroke-width="2"/>
+  <text x="310" y="627" class="b">RampUp MCP</text><text x="310" y="650" class="s">rovo:mcp · quiz tools</text>
+  <rect x="290" y="740" width="250" height="80" rx="10" fill="#fff" stroke="#579dff" stroke-width="2"/>
+  <text x="310" y="772" class="b">RampUp onboarding</text><text x="310" y="795" class="s">confluence:spacePage · UI Kit</text>
+
+  <!-- functions -->
+  <g>
+    <rect x="600" y="150" width="340" height="44" rx="8" fill="#f7f8f9" stroke="#c1c7d0"/><text x="616" y="178" class="t">list-onboarding-sources</text>
+    <rect x="600" y="204" width="340" height="44" rx="8" fill="#f7f8f9" stroke="#c1c7d0"/><text x="616" y="232" class="t">register-questions · CREATE</text>
+    <rect x="600" y="330" width="340" height="44" rx="8" fill="#f7f8f9" stroke="#c1c7d0"/><text x="616" y="358" class="t">start-quiz · GET</text>
+    <rect x="600" y="384" width="340" height="44" rx="8" fill="#f7f8f9" stroke="#c1c7d0"/><text x="616" y="412" class="t">submit-answer · GET (own storage only)</text>
+    <rect x="600" y="438" width="340" height="44" rx="8" fill="#f7f8f9" stroke="#c1c7d0"/><text x="616" y="466" class="t">get-knowledge-map · GET</text>
+    <rect x="600" y="492" width="340" height="44" rx="8" fill="#f7f8f9" stroke="#c1c7d0"/><text x="616" y="520" class="t">create-learning-tasks · CREATE</text>
+    <rect x="600" y="758" width="340" height="44" rx="8" fill="#f7f8f9" stroke="#c1c7d0"/><text x="616" y="786" class="t">dashboard resolver</text>
+  </g>
+  <rect x="590" y="140" width="360" height="118" rx="12" fill="none" stroke="#579dff" stroke-dasharray="5 4"/>
+  <text x="600" y="276" class="s" style="fill:#0c66e4">Permission check: Confluence "update" on the space homepage</text>
+
+  <!-- engine + storage -->
+  <rect x="1010" y="330" width="230" height="150" rx="12" fill="#fff7d6" stroke="#e2b203" stroke-width="2"/>
+  <text x="1030" y="362" class="b">engine.js</text>
+  <text x="1030" y="386" class="s">Bayesian mastery per topic</text>
+  <text x="1030" y="406" class="s">(101-point grid posterior)</text>
+  <text x="1030" y="426" class="s">next question = max expected</text>
+  <text x="1030" y="446" class="s">variance reduction</text>
+  <text x="1030" y="466" class="s">stop when std &lt; 0.12</text>
+  <rect x="1010" y="560" width="230" height="110" rx="12" fill="#f7f8f9" stroke="#8590a2" stroke-width="2"/>
+  <text x="1030" y="592" class="b">Forge KVS</text>
+  <text x="1030" y="616" class="s">bank:&lt;space&gt; · questions + answers</text>
+  <text x="1030" y="636" class="s">session:&lt;accountId&gt; · posteriors</text>
+  <text x="1030" y="656" class="s">answers never sent to the LLM</text>
+
+  <!-- apis -->
+  <rect x="1300" y="160" width="260" height="110" rx="12" fill="#e9f2ff" stroke="#1d7afc" stroke-width="2"/>
+  <text x="1320" y="192" class="b">Confluence REST</text>
+  <text x="1320" y="216" class="s">spaces, pages (v2)</text>
+  <text x="1320" y="236" class="s">content/{id}/permission/check</text>
+  <rect x="1300" y="470" width="260" height="110" rx="12" fill="#e9f2ff" stroke="#1d7afc" stroke-width="2"/>
+  <text x="1320" y="502" class="b">Jira REST</text>
+  <text x="1320" y="526" class="s">search/jql · createmeta</text>
+  <text x="1320" y="546" class="s">issue (create learning tasks)</text>
+
+  <!-- arrows: people -> rovo -->
+  <path class="ln" d="M240,195 L288,200"/>
+  <path class="ln" d="M240,415 L288,415"/>
+  <path class="ln" d="M240,635 L288,635"/>
+  <path class="ln" d="M40,200 L22,200 L22,780 L288,780"/>
+  <!-- rovo -> functions -->
+  <path class="ln" d="M540,190 L598,172"/>
+  <path class="ln" d="M540,210 L598,226"/>
+  <path class="ln" d="M540,395 L598,352"/>
+  <path class="ln" d="M540,410 L598,406"/>
+  <path class="ln" d="M540,425 L598,460"/>
+  <path class="ln" d="M540,440 L598,514"/>
+  <path class="ln" d="M540,620 C570,560 570,470 598,460"/>
+  <path class="ln" d="M540,780 L598,780"/>
+  <!-- functions -> engine/storage -->
+  <path class="ln" d="M940,380 L1008,395"/>
+  <path class="ln" d="M940,406 L1008,410"/>
+  <path class="ln" d="M940,460 L1008,430"/>
+  <path class="ln" d="M940,236 L975,236 L975,600 L1008,600"/>
+  <path class="ln" d="M940,790 L990,790 L990,645 L1008,645"/>
+  <!-- functions -> apis (orthogonal, routed through the gutters) -->
+  <path class="ln" d="M940,166 L1298,190"/>
+  <path class="ln" d="M940,180 L1262,180 L1262,500 L1298,500"/>
+  <path class="ln" d="M940,514 L1298,530"/>
+  <path class="ln" d="M940,770 L1282,770 L1282,250 L1298,250"/>
+</svg>
+</body></html>

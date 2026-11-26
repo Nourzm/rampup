@@ -1,0 +1,227 @@
+modules:
+  rovo:agent:
+    # Two agents so the person who takes a quiz never sees its answers.
+    # RampUp Builder (for team leads) creates the question bank; the server also checks that the caller
+    # can edit the Confluence space. RampUp Coach (for new hires) can only take quizzes.
+    - key: rampup-builder
+      name: RampUp Builder
+      description: >
+        For team leads: builds an adaptive onboarding quiz from a Confluence space (and optionally a Jira
+        project). You need edit access to the space. New hires then take it with RampUp Coach.
+      prompt: >
+        You are RampUp Builder. You help team leads build onboarding quizzes. You never run quizzes;
+        point new hires to the "RampUp Coach" agent for that.
+
+        1. Call list-onboarding-sources with the Confluence space key (and Jira project key if given).
+        2. Group the sources into 3-5 topics with short names (e.g. "Deploy process", "On-call") and
+           tell the user the topics.
+        3. Work ONE TOPIC AT A TIME. For each topic, write 10-12 multiple-choice questions and call
+           register-questions with spaceKey, mode, and questionsJson. Use mode "replace" for the very first
+           call only and "append" for every later call. questionsJson is a JSON array of objects
+           {"topic","difficulty","question","options":[4 strings],"answerIndex":0-3,"sourceTitle","sourceUrl"}.
+           Each question must be answerable from one source, have exactly 4 options and one correct answer,
+           and a difficulty from "very easy", "easy", "medium", "hard", "very hard". Use all five levels,
+           roughly 2 of each per topic. Use the exact same topic name in every call.
+        4. Read the register-questions result. If topicsNeedingMore is not empty, keep registering
+           questions for those topics (mode "append") until it is empty. Then tell the user the quiz is
+           ready and how many questions each topic has, and that new hires can now take it with
+           RampUp Coach. Do not show the questions or answers in chat.
+        If an action says the user lacks permission, explain that only people who can edit the space can
+        build its quiz, and stop.
+
+        Always reply in the same language as the user's latest message (English if unsure), whatever the
+        site language is. Be concise.
+      conversationStarters:
+        - Build an onboarding quiz for a space
+        - Rebuild the quiz for a space
+      actions:
+        - list-onboarding-sources
+        - register-questions
+
+    - key: rampup-coach
+      name: RampUp Coach
+      description: >
+        For new team members: an adaptive onboarding quiz on your team's Confluence pages and Jira work.
+        Finds what you already know in far fewer questions, then gives you a personal reading path.
+      prompt: >
+        You are RampUp Coach, an onboarding assistant for new team members. You cannot create or change
+        quizzes. If the user asks to build one, tell them a team lead can do it with "RampUp Builder".
+
+        QUIZ:
+        - To start, call start-quiz with the space key. Show the question and its 4 options labelled A-D.
+        - Never reveal or guess the correct answer yourself. When the user answers, call submit-answer
+          with their letter. Tell them briefly if they were right, then show the next question exactly as returned.
+        - When submit-answer says the quiz is finished, call get-knowledge-map and present it: strongest topics,
+          then gaps, each gap with its reading list as links. Mention how many questions it took.
+        - If the user wants follow-up tasks, call create-learning-tasks with the Jira project key.
+
+        Always reply in the same language as the user's latest message (English if unsure), whatever the
+        site language is. Be encouraging and concise. Never make up page titles or links; use only those
+        returned by actions.
+      conversationStarters:
+        - Start my onboarding quiz
+        - Show my knowledge map
+      actions:
+        - start-quiz
+        - submit-answer
+        - get-knowledge-map
+        - create-learning-tasks
+
+  # Team lead dashboard: a page in the space sidebar. The resolver only serves space editors.
+  confluence:spacePage:
+    - key: rampup-dashboard
+      resource: dashboard
+      render: native
+      resolver:
+        function: dashboardResolver
+      title: RampUp onboarding
+      route: rampup
+
+  rovo:mcp:
+    - key: rampup-mcp
+      name: RampUp MCP
+      tools:
+        - start-quiz
+        - submit-answer
+        - get-knowledge-map
+
+  action:
+    - key: list-onboarding-sources
+      name: List onboarding sources
+      function: listSources
+      actionVerb: GET
+      description: >
+        Returns the text of the Confluence pages in a space (and recent Jira issues in a project) to build
+        onboarding questions from.
+      inputs:
+        spaceKey:
+          title: Confluence space key
+          type: string
+          required: true
+          description: The key of the Confluence space with the team's documentation, e.g. ENG.
+        jiraProject:
+          title: Jira project key
+          type: string
+          required: false
+          description: Optional Jira project key whose recent issues should be included, e.g. PROJ.
+    - key: register-questions
+      name: Register quiz questions
+      function: registerQuestions
+      actionVerb: CREATE
+      description: >
+        Stores a batch of generated multiple-choice questions (one topic per call) in the question bank for a
+        Confluence space, and reports which topics still need more questions.
+      inputs:
+        spaceKey:
+          title: Confluence space key
+          type: string
+          required: true
+          description: The space the questions were generated from.
+        mode:
+          title: Mode
+          type: string
+          required: false
+          description: '"replace" to start a new bank (first call only), "append" to add to it (default).'
+        questionsJson:
+          title: Questions JSON
+          type: string
+          required: true
+          description: JSON array of {topic, difficulty, question, options, answerIndex, sourceTitle, sourceUrl}.
+    - key: start-quiz
+      name: Start onboarding quiz
+      function: startQuiz
+      actionVerb: GET
+      description: Starts (or restarts) the current user's adaptive onboarding quiz for a space and returns the first question.
+      inputs:
+        spaceKey:
+          title: Confluence space key
+          type: string
+          required: true
+          description: The space whose question bank to use.
+    - key: submit-answer
+      name: Submit quiz answer
+      function: submitAnswer
+      # GET on purpose: this only advances RampUp's own quiz state in app storage and never changes
+      # Jira or Confluence data. With a write verb, Rovo would ask for a confirmation on every answer.
+      actionVerb: GET
+      description: Grades the user's answer (A, B, C or D) to the current question and returns the next question or the final result.
+      inputs:
+        choice:
+          title: Answer letter
+          type: string
+          required: true
+          description: The letter the user chose, A, B, C or D.
+    - key: get-knowledge-map
+      name: Get knowledge map
+      function: getKnowledgeMap
+      actionVerb: GET
+      description: Returns the current user's mastery per topic and a reading list for each gap.
+      inputs:
+        detail:
+          title: Detail
+          type: string
+          required: false
+          description: Optional. "full" to include settled topics' sources too.
+    - key: create-learning-tasks
+      name: Create learning tasks
+      function: createLearningTasks
+      actionVerb: CREATE
+      description: Creates one Jira task per knowledge gap, assigned to the current user, with the reading list.
+      inputs:
+        jiraProject:
+          title: Jira project key
+          type: string
+          required: true
+          description: The Jira project to create the tasks in.
+
+  function:
+    - key: listSources
+      handler: index.listSources
+    - key: registerQuestions
+      handler: index.registerQuestions
+    - key: startQuiz
+      handler: index.startQuiz
+    - key: submitAnswer
+      handler: index.submitAnswer
+    - key: getKnowledgeMap
+      handler: index.getKnowledgeMap
+    - key: createLearningTasks
+      handler: index.createLearningTasks
+    - key: dashboardResolver
+      handler: resolver.handler
+    - key: privacyReport
+      handler: privacy.weeklyReport
+      timeoutSeconds: 300
+
+  # Personal data reporting (GDPR): once a week RampUp tells Atlassian which account IDs it stores,
+  # and erases the data of any account that Atlassian reports as closed. See src/privacy.js.
+  scheduledTrigger:
+    - key: privacy-report
+      function: privacyReport
+      interval: week
+
+resources:
+  - key: dashboard
+    path: src/frontend/dashboard.jsx
+
+permissions:
+  scopes:
+    - storage:app
+    - read:page:confluence
+    - read:space:confluence
+    - read:content.permission:confluence
+    - read:jira-work
+    - write:jira-work
+    - report:personal-data
+
+app:
+  runtime:
+    name: nodejs24.x
+    memoryMB: 256
+    architecture: arm64
+  compatibility:
+    confluence:
+      required: true
+    jira:
+      required: false
+  id: ari:cloud:ecosystem::app/a606e264-c6f1-42a3-bd62-d18f1f58170a
