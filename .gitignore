@@ -1,0 +1,6 @@
+node_modules/
+sim/out/
+.env
+*.log
+# Forge CLI scaffold instructions for coding assistants, not part of the app
+AGENTS.md
