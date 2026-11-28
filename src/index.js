@@ -34,6 +34,15 @@ function publicQuestion(q, number) {
   };
 }
 
+// A one-line progress note the Coach shows under each question, so the new hire (and a demo
+// audience) can see the quiz is adaptive: the bank is bigger than what gets asked, and topics
+// drop out as soon as the quiz knows enough about them.
+function progressLine(session, bankSize, nextNumber) {
+  const map = knowledgeMap(session);
+  const settled = map.filter((t) => t.settled).length;
+  return `Question ${nextNumber} · ${bankSize} questions in the bank · ${settled} of ${map.length} topics already settled`;
+}
+
 // Only people who can edit a space may build its quiz (building means seeing every answer).
 // We ask Confluence whether the caller can update the space's homepage. This runs as the user,
 // and the account ID comes from the trusted context, never from the LLM's inputs.
@@ -238,7 +247,8 @@ export async function startQuiz(payload, context) {
   session.current = q.id;
   await kvs.set(`session:${userId(payload, context)}`, session);
   return {
-    message: `Adaptive quiz over ${topics.length} topics (${bank.questions.length} questions available). It stops as soon as it knows enough.`,
+    message: `Adaptive quiz over ${topics.length} topics. The bank has ${bank.questions.length} questions, but it only asks the ones it needs and stops as soon as it knows enough.`,
+    progress: progressLine(session, bank.questions.length, 1),
     next: publicQuestion(q, 1),
   };
 }
@@ -276,10 +286,25 @@ export async function submitAnswer(payload, context) {
   if (!nq) session.finishedAt = new Date().toISOString();
   await kvs.set(key, session);
 
+  const total = bank.questions.length;
   if (!nq) {
-    return { feedback, finished: true, questionsAsked: session.asked.length, totalAvailable: bank.questions.length };
+    const asked = session.asked.length;
+    return {
+      feedback,
+      finished: true,
+      questionsAsked: asked,
+      totalAvailable: total,
+      summary: asked < total
+        ? `Finished after ${asked} of ${total} questions. The other ${total - asked} were not needed: the quiz already knows which topics are gaps.`
+        : `Finished after all ${total} questions.`,
+    };
   }
-  return { feedback, finished: false, next: publicQuestion(nq, session.asked.length + 1) };
+  return {
+    feedback,
+    finished: false,
+    progress: progressLine(session, total, session.asked.length + 1),
+    next: publicQuestion(nq, session.asked.length + 1),
+  };
 }
 
 export async function getKnowledgeMap(payload, context) {

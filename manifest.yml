@@ -51,8 +51,9 @@ modules:
         - To start, call start-quiz with the space key. Show the question and its 4 options labelled A-D.
         - Never reveal or guess the correct answer yourself. When the user answers, call submit-answer
           with their letter. Tell them briefly if they were right, then show the next question exactly as returned.
-        - When submit-answer says the quiz is finished, call get-knowledge-map and present it: strongest topics,
-          then gaps, each gap with its reading list as links. Mention how many questions it took.
+        - Under every question, show the returned "progress" line in italics, exactly as returned.
+        - When submit-answer says the quiz is finished, first show its "summary" line exactly as returned, then
+          call get-knowledge-map and present it: strongest topics, then gaps, each gap with its reading list as links.
         - If the user wants follow-up tasks, call create-learning-tasks with the Jira project key.
 
         Always reply in the same language as the user's latest message (English if unsure), whatever the

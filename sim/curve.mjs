@@ -14,7 +14,7 @@ const levels = L === 5 ? [0.15, 0.3, 0.5, 0.7, 0.85] : [0.3, 0.5, 0.7];
 const bank = topics.flatMap((topic) =>
   Array.from({ length: Q }, (_, j) => ({ id: `${topic}-q${j}`, topic, difficulty: levels[j % levels.length] })));
 const B = bank.length;
-const opts = (strategy) => ({ strategy, rng, stopStd: 0, maxQuestions: Infinity });
+const opts = (strategy) => ({ strategy, rng, stopStd: 0, decideGap: false, maxQuestions: Infinity }); // never stop early
 
 const curves = { adaptive: Array(B).fill(0), random: Array(B).fill(0) };
 for (let i = 0; i < N; i++) {

@@ -69,7 +69,12 @@ const App = () => {
       }),
       {
         key: 'progress',
-        content: <Text>{`${l.finished ? 'Finished' : 'In progress'} · ${l.correct}/${l.questionsAsked} correct`}</Text>,
+        // "Finished · 14 of 30 asked" makes the adaptive saving visible: the quiz stopped early.
+        content: (
+          <Text>
+            {`${l.finished ? 'Finished' : 'In progress'} · ${l.questionsAsked} of ${data.bank.totalQuestions} asked · ${l.correct} correct`}
+          </Text>
+        ),
       },
       { key: 'started', content: <Text>{formatDate(l.startedAt)}</Text> },
     ],

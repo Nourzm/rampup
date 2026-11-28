@@ -4,13 +4,22 @@
 // Response model (4-option MCQ, so a guess is right 25% of the time):
 //   P(correct | m, d) = g + (1 - g) * sigmoid(k * (m - d))
 // We pick the question whose answer is expected to shrink the posterior variance of its
-// topic the most, and stop once every topic is "known" well enough (std < STOP_STD).
+// topic the most. A topic stops getting questions once we know what the knowledge map needs
+// to know about it (see isTopicDone), and the quiz stops when every topic is done.
 
 export const GRID_SIZE = 101;
 export const GUESS = 0.25;
 export const SLOPE = 10;
 export const STOP_STD = 0.12;
 export const MAX_QUESTIONS = 30;
+// The knowledge map's real job is one decision per topic: is it a gap (mastery below 50%)?
+// Once the posterior is at least DECIDE_CONFIDENCE sure of that answer, either way, more
+// questions on the topic would not change the reading path, so we stop asking. MIN_PER_TOPIC
+// keeps one lucky guess from settling a topic. In simulation (sim/stopping.mjs) this asks
+// about half of a 30-question bank and gets the gap calls right as often as asking all 30.
+export const GAP_LINE = 0.5;
+export const DECIDE_CONFIDENCE = 0.9;
+export const MIN_PER_TOPIC = 3;
 // Five levels: in the simulation (sim/curve.mjs), five levels beat three on question savings.
 export const DIFFICULTY = { 'very easy': 0.15, easy: 0.3, medium: 0.5, hard: 0.7, 'very hard': 0.85 };
 
@@ -67,8 +76,29 @@ function ensureTopic(session, topic) {
   if (!session.posteriors[topic]) session.posteriors[topic] = uniformPosterior();
 }
 
-export function isTopicDone(session, topic, stopStd = STOP_STD) {
-  return stats(session.posteriors[topic]).std < stopStd;
+// Probability that the learner's mastery of a topic is below the gap line.
+export function gapProbability(post) {
+  let p = 0;
+  for (let i = 0; i < GRID_SIZE; i++) if (GRID[i] < GAP_LINE) p += post[i];
+  return p;
+}
+
+// How many questions on this topic the learner has answered so far.
+function answeredOn(session, topic) {
+  return (session.answers || []).filter((a) => a.topic === topic).length;
+}
+
+// A topic is done when either:
+//   - its mastery estimate is precise (std < stopStd), or
+//   - (decideGap) after at least MIN_PER_TOPIC answers, we are DECIDE_CONFIDENCE sure whether
+//     it is a gap or not. This is what the reading path depends on.
+// The simulations pass decideGap: false to measure the precision rule on its own.
+export function isTopicDone(session, topic, { stopStd = STOP_STD, decideGap = true } = {}) {
+  const post = session.posteriors[topic];
+  if (stats(post).std < stopStd) return true;
+  if (!decideGap || answeredOn(session, topic) < MIN_PER_TOPIC) return false;
+  const pGap = gapProbability(post);
+  return pGap >= DECIDE_CONFIDENCE || pGap <= 1 - DECIDE_CONFIDENCE;
 }
 
 // Returns the next question, or null when the quiz should stop.
@@ -77,14 +107,17 @@ export function isTopicDone(session, topic, stopStd = STOP_STD) {
 export function nextQuestion(
   session,
   bank,
-  { strategy = 'adaptive', rng = Math.random, stopStd = STOP_STD, maxQuestions = MAX_QUESTIONS } = {},
+  {
+    strategy = 'adaptive', rng = Math.random, stopStd = STOP_STD, decideGap = true,
+    maxQuestions = MAX_QUESTIONS,
+  } = {},
 ) {
   if (session.asked.length >= maxQuestions) return null;
   const asked = new Set(session.asked);
   const candidates = bank.filter((q) => {
     if (asked.has(q.id)) return false;
     ensureTopic(session, q.topic);
-    return !isTopicDone(session, q.topic, stopStd);
+    return !isTopicDone(session, q.topic, { stopStd, decideGap });
   });
   if (candidates.length === 0) return null;
   if (strategy === 'random') return candidates[Math.floor(rng() * candidates.length)];
@@ -203,7 +236,9 @@ export function knowledgeMap(session) {
         mastery: Math.round(mean * 100),
         confidence: Math.round(Math.max(0, 1 - std / 0.29) * 100), // 0.29 ≈ std of the uniform prior
         label: masteryLabel(mean),
-        settled: std < STOP_STD,
+        // true once the quiz has stopped asking about this topic (see isTopicDone)
+        settled: isTopicDone(session, topic),
+        questionsAnswered: answeredOn(session, topic),
       };
     })
     .sort((a, b) => a.mastery - b.mastery);

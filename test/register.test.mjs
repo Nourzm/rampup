@@ -108,14 +108,19 @@ test('a full quiz runs on the stored bank without leaking answers', async () => 
   let r = await startQuiz({ spaceKey: 'MD' }, ctx);
   assert.ok(r.next.question);
   assert.equal(r.next.answerIndex, undefined);
+  assert.match(r.progress, /^Question 1 · \d+ questions in the bank · 0 of \d+ topics already settled$/);
   let n = 0;
   while (!r.finished && n < 50) {
     r = await submitAnswer({ choice: 'A' }, ctx);
-    if (r.next) assert.equal(r.next.answerIndex, undefined);
+    if (r.next) {
+      assert.equal(r.next.answerIndex, undefined);
+      assert.match(r.progress, new RegExp(`^Question ${r.next.number} · `)); // progress matches the question shown
+    }
     n++;
   }
   assert.ok(r.finished);
   assert.ok(r.questionsAsked <= 10);
+  assert.match(r.summary, new RegExp(`^Finished after ${r.questionsAsked} of ${r.totalAvailable} questions`));
 });
 
 test('the user id must come from the context', async () => {

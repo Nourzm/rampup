@@ -3,7 +3,7 @@
 **Codegeist 2026 · Apps for Software Teams · Rovo agents, Atlassian MCP**
 
 A new engineer joins your team. The usual onboarding is "read these 40 Confluence pages".
-RampUp works out what they **already know** in far fewer questions than a fixed quiz, then gives
+RampUp works out what they **already know** in about half the questions of a fixed quiz, then gives
 them a reading path through **your** Confluence pages and Jira work, and shows the team lead a live
 knowledge map of the whole team.
 
@@ -25,11 +25,31 @@ plain JavaScript, no paid LLM calls) decides **which question to ask next**:
 - Response model for 4-option questions: `P(correct | m, d) = 0.25 + 0.75 · σ(10 · (m − d))`,
   where *d* is one of five difficulty levels (0.15 … 0.85).
 - **Next question** = the one with the largest expected drop in the variance of its topic's posterior.
-- **Stop** when every topic's posterior standard deviation is below 0.12, or after 30 questions.
+- **Stop a topic** as soon as the knowledge map's decision for it is made: after at least 3 answers,
+  the posterior is **90% sure whether the topic is a gap** (mastery below 50%), either way. A topic
+  also stops once its estimate is precise (std < 0.12). The quiz ends when every topic has stopped,
+  or after 30 questions. The Coach shows this as it goes ("Question 7 · 30 questions in the bank ·
+  2 of 3 topics already settled") and ends with "Finished after 14 of 30 questions".
 
-### Measured result (simulation, `sim/curve.mjs`)
+### Measured result: half the questions, same answer (simulation, `sim/stopping.mjs`)
 
-400 simulated learners, 4 topics × 10 questions (the size of our demo bank), 5 difficulty levels:
+2,000 simulated new hires on a bank the size of our demo (3 topics × 10 questions, 5 difficulty levels).
+"Gap calls right" = how often the knowledge map's gap / no-gap call per topic matches the truth:
+
+| Stopping rule | Questions asked (avg) | Gap calls right |
+|---|---|---|
+| Full fixed quiz (ask all 30) | 30 | 88.6% |
+| Stop when the estimate is precise (std < 0.12) | 23.7 | 88.9% |
+| **RampUp: stop when the gap decision is made** | **15.7 (48% fewer)** | **88.5%** |
+| Same rule, questions in random order | 18.0 | 87.0% |
+
+With 4 topics × 10 questions the result is the same: 20.9 of 40 questions (48% fewer), 88.5% vs
+89.0%. Run it: `node sim/stopping.mjs` (or `node sim/stopping.mjs 2000 4 10`).
+
+### Accuracy per question asked (simulation, `sim/curve.mjs`)
+
+A second view, with no stopping rule at all: how precise the mastery *percentage* is after k
+questions. 400 simulated learners, 4 topics × 10 questions, 5 difficulty levels:
 
 | | Questions needed for the same accuracy |
 |---|---|
@@ -62,11 +82,13 @@ Gaussian noise):
 
 | Label noise (sd) | Difficulty error, labels only | after 20 hires | after 50 hires | after 100 hires | Mastery error for hires 61–100: labels → calibrated (true difficulties) |
 |---|---|---|---|---|---|
-| 0.15 | 0.110 | 0.078 (−30%) | 0.059 (−47%) | 0.045 (−59%) | 0.112 → **0.104** (0.102) |
-| 0.25 | 0.167 | 0.100 (−40%) | 0.068 (−59%) | 0.050 (−70%) | 0.129 → **0.110** (0.106) |
+| 0.15 | 0.110 | 0.085 (−23%) | 0.070 (−36%) | 0.057 (−48%) | 0.128 → **0.122** (0.121) |
+| 0.25 | 0.167 | 0.114 (−32%) | 0.086 (−48%) | 0.066 (−61%) | 0.145 → **0.124** (0.121) |
 
-Calibration closes 75–82% of the gap between trusting Rovo's labels and knowing the true
+Calibration closes 80–89% of the gap between trusting Rovo's labels and knowing the true
 difficulties. The gain is small for the first ~10 hires, as expected, and grows with every answer.
+(Since the quiz stops early, each hire answers about 20 questions, so the bank learns a little
+more slowly per hire than it would from full-length quizzes.)
 Run it: `node sim/calibration.mjs 30 100 4 10 0.15`.
 
 ---
@@ -146,8 +168,9 @@ Scopes: `storage:app`, `read:page:confluence`, `read:space:confluence`,
 
 ```bash
 npm install
-npm test                          # 35 unit tests (engine, calibration, batching, permissions, sources, dashboard, Jira tasks, privacy)
-node sim/curve.mjs 400 4 10 5     # the impact simulation
+npm test                          # 39 unit tests (engine, stopping rule, calibration, batching, permissions, sources, dashboard, Jira tasks, privacy)
+node sim/stopping.mjs             # the impact simulation: questions asked vs gap calls right
+node sim/curve.mjs 400 4 10 5     # accuracy per question asked, adaptive vs random order
 node sim/calibration.mjs          # does the bank get better with more new hires?
 forge lint && forge deploy -e development
 forge install -e development --site <your-site>.atlassian.net --product confluence
@@ -165,7 +188,8 @@ src/index.js           Rovo/MCP action handlers + permission check
 src/resolver.js        dashboard backend
 src/privacy.js         weekly personal data report + erasure
 src/frontend/dashboard.jsx   UI Kit dashboard
-sim/curve.mjs          learning-curve simulation (the impact numbers)
+sim/stopping.mjs       stopping-rule simulation (the headline impact numbers)
+sim/curve.mjs          learning-curve simulation
 sim/calibration.mjs    question-calibration simulation
 test/*.test.mjs        unit tests with Forge APIs mocked
 ```
